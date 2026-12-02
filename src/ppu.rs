@@ -9,6 +9,7 @@ pub struct Ppu {
     cgb_mode: bool,
     dot: usize,
     scanline: u8,
+    frame: usize,
     frame_buffer: [[u32; SCREEN_WIDTH]; SCREEN_HEIGHT],
 }
 
@@ -18,6 +19,7 @@ impl Ppu {
             cgb_mode: false,
             dot: 0,
             scanline: 0,
+            frame: 0,
             frame_buffer: [[0; SCREEN_WIDTH]; SCREEN_HEIGHT],
         }
     }
@@ -29,18 +31,19 @@ impl Ppu {
         if self.dot >= SCANLINE_DOTS {
             self.dot = 0;
 
-            let last_scanline = bus.read(LY)?;
+            let last_scanline = bus.ppu_read(LY)?;
             let next_scanline = if last_scanline == MAX_SCANLINES {
+                self.frame += 1;
                 0
             } else {
                 last_scanline + 1
             };
 
-            bus.write(LY, next_scanline)?;
+            bus.ppu_write(LY, next_scanline)?;
             self.scanline = next_scanline;
         }
 
-        tracing::info!("Scanline: {}, dot: {}", self.scanline, self.dot);
+        tracing::info!("Frame: {}, scanline: {}, dot: {}", self.frame, self.scanline, self.dot);
 
         Ok(())
     }

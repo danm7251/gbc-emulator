@@ -1,8 +1,36 @@
+#[derive(Clone, Copy, Debug)]
 pub struct Flags {
     zero: bool,
     subtract: bool,
     half_carry: bool,
     carry: bool,
+}
+
+const ZERO_MASK: u8 = 0b1000_0000;
+const SUBTRACT_MASK: u8 = 0b0100_0000;
+const HALF_CARRY_MASK: u8 = 0b0010_0000;
+const CARRY_MASK: u8 = 0b0001_0000;
+
+impl From<u8> for Flags {
+    fn from(value: u8) -> Self {
+        Self {
+            zero: value & ZERO_MASK != 0,
+            subtract: value & SUBTRACT_MASK != 0,
+            half_carry: value & HALF_CARRY_MASK != 0,
+            carry: value & CARRY_MASK != 0,
+        }
+    }
+}
+
+impl Into<u8> for Flags {
+    fn into(self) -> u8 {
+        let mut flags = 0;
+        if self.zero { flags |= ZERO_MASK; }
+        if self.subtract { flags |= SUBTRACT_MASK; }
+        if self.half_carry { flags |= HALF_CARRY_MASK; }
+        if self.carry { flags |= CARRY_MASK; }
+        flags
+    }
 }
 
 /// Representations of all 8-bit registers except the flag register.
@@ -14,6 +42,7 @@ pub enum Register8 {
 /// Representations of all 16-bit registers except the program counter.
 #[derive(Clone, Copy, Debug)]
 pub enum Register16 {
+    AF,
     BC,
     DE,
     HL,
@@ -141,6 +170,7 @@ impl Registers {
 
     pub fn get_r16(&self, r: Register16) -> u16 {
         let [high_reg, low_reg] = match r {
+            Register16::AF => [self.a, self.flags.into()],
             Register16::BC => [self.b, self.c],
             Register16::DE => [self.d, self.e],
             Register16::HL => [self.h, self.l],
@@ -153,6 +183,7 @@ impl Registers {
     }
 
     pub fn set_r16(&mut self, r: Register16, value: u16) {
+        tracing::info!("[{:?} Set][{:#06X}]", r, value);
         let [high_byte, low_byte] = value.to_be_bytes();
 
         let [high_reg, low_reg] = match r {
@@ -163,12 +194,15 @@ impl Registers {
                 self.sp = value;
                 return;
             },
+            Register16::AF => {
+                self.a = high_byte;
+                self.flags = low_byte.into();
+                return;
+            },
         };
 
         *high_reg = high_byte;
         *low_reg = low_byte;
-
-        tracing::info!("[{:?} Set][{:#06X}]", r, value);
     }
 
 

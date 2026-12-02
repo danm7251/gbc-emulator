@@ -1,7 +1,7 @@
 use anyhow::Context;
 
 use crate::{
-    bus::Bus, cartridge::{CgbSupport},
+    bus::Bus, cartridge::CgbSupport,
 };
 
 use super::{
@@ -64,7 +64,7 @@ impl Cpu {
     /// Fetches the next byte from memory and advances the program counter.
     #[tracing::instrument(skip(self, bus))]
     fn fetch_u8(&mut self, bus: &mut Bus) -> anyhow::Result<u8> {
-        let data = bus.read(self.registers.pc())?;
+        let data = bus.cpu_read(self.registers.pc())?;
         tracing::info!("[Fetched {data:#04X} @ {:#06X}]", self.registers.pc());
         self.registers.increment_pc();
 
@@ -149,14 +149,14 @@ impl Cpu {
                 let addr = self.registers.get_r16(Register16::HL);
                 self.registers.set_r16(Register16::HL, addr.wrapping_add(1));
                 let data = self.registers.get_r8(Register8::A);
-                bus.write(addr, data)?;
+                bus.cpu_write(addr, data)?;
                 self.m_cycles_elapsed += 2;
             },
             LD_ADDR_DEC_HL_A => {
                 let addr = self.registers.get_r16(Register16::HL);
                 self.registers.set_r16(Register16::HL, addr.wrapping_sub(1));
                 let data = self.registers.get_r8(Register8::A);
-                bus.write(addr, data)?;
+                bus.cpu_write(addr, data)?;
                 self.m_cycles_elapsed += 2;
             },
 
@@ -168,17 +168,41 @@ impl Cpu {
             LD_A_ADDR_INC_HL => {
                 let addr = self.registers.get_r16(Register16::HL);
                 self.registers.set_r16(Register16::HL, addr.wrapping_add(1));
-                let data = bus.read(addr)?;
+                let data = bus.cpu_read(addr)?;
                 self.registers.set_r8(Register8::A, data);
                 self.m_cycles_elapsed += 2;
             },
             LD_A_ADDR_DEC_HL => {
                 let addr = self.registers.get_r16(Register16::HL);
                 self.registers.set_r16(Register16::HL, addr.wrapping_sub(1));
-                let data = bus.read(addr)?;
+                let data = bus.cpu_read(addr)?;
                 self.registers.set_r8(Register8::A, data);
                 self.m_cycles_elapsed += 2;
             },
+
+            // 8-bit load from immediate value into memory.
+            LD_ADDR_HL_n8 => {
+                let addr = self.registers.get_r16(Register16::HL);
+                let data = self.fetch_u8(bus)?;
+                bus.cpu_write(addr, data)?;
+                self.m_cycles_elapsed += 3;
+            }
+
+            // 8-bit load from register into memory at immediate address.
+            LD_a16_A => {
+                let addr = self.fetch_u16(bus)?;
+                let data = self.registers.get_r8(Register8::A);
+                bus.cpu_write(addr, data)?;
+                self.m_cycles_elapsed += 4;
+            }
+
+            // 8-bit load from memory at immediate address into register.
+            LD_A_a16 => {
+                let addr = self.fetch_u16(bus)?;
+                let data = bus.cpu_read(addr)?;
+                self.registers.set_r8(Register8::A, data);
+                self.m_cycles_elapsed += 4;
+            }
 
             // 8-bit loads from register to memory.
             LD_ADDR_HL_B => self.load_addr_hl_r8(bus, Register8::B)?,
@@ -257,13 +281,13 @@ impl Cpu {
                 let value = self.registers.get_r8(Register8::A);
                 let addr_offset = self.fetch_u8(bus)?;
                 let addr = HIGH_MEMORY + addr_offset as u16;
-                bus.write(addr, value)?;
+                bus.cpu_write(addr, value)?;
                 self.m_cycles_elapsed += 3;
             }
             LDH_A_a8 => {
                 let addr_offset = self.fetch_u8(bus)?;
                 let addr = HIGH_MEMORY + addr_offset as u16;
-                let value = bus.read(addr)?;
+                let value = bus.cpu_read(addr)?;
                 self.registers.set_r8(Register8::A, value);
                 self.m_cycles_elapsed += 3;
             }
@@ -271,14 +295,14 @@ impl Cpu {
                 let value = self.registers.get_r8(Register8::A);
                 let addr_offset = self.registers.get_r8(Register8::C);
                 let addr = HIGH_MEMORY + addr_offset as u16;
-                bus.write(addr, value)?;
+                bus.cpu_write(addr, value)?;
                 self.m_cycles_elapsed += 2;
             }
             LDH_A_ADDR_C => {
                 let addr_offset = self.registers.get_r8(Register8::A);
                 let addr = HIGH_MEMORY + addr_offset as u16;
                 let value = self.registers.get_r8(Register8::C);
-                bus.write(addr, value)?;
+                bus.cpu_write(addr, value)?;
                 self.m_cycles_elapsed += 2;
             }
 
@@ -300,8 +324,8 @@ impl Cpu {
             // 8-bit memory increment.
             INC_ADDR_HL => {
                 let addr = self.registers.get_r16(Register16::HL);
-                let data = bus.read(addr)?;
-                bus.write(addr, data.wrapping_add(1))?;
+                let data = bus.cpu_read(addr)?;
+                bus.cpu_write(addr, data.wrapping_add(1))?;
                 self.m_cycles_elapsed += 3;
             },
 
@@ -317,8 +341,8 @@ impl Cpu {
             // 8-bit memory decrement.
             DEC_ADDR_HL => {
                 let addr = self.registers.get_r16(Register16::HL);
-                let data = bus.read(addr)?;
-                bus.write(addr, data.wrapping_sub(1))?;
+                let data = bus.cpu_read(addr)?;
+                bus.cpu_write(addr, data.wrapping_sub(1))?;
                 self.m_cycles_elapsed += 3;
             },
 
@@ -352,7 +376,7 @@ impl Cpu {
             // 8-bit memory comparison.
             CP_A_ADDR_HL => {
                 let addr = self.registers.get_r16(Register16::HL);
-                let value = bus.read(addr)?;
+                let value = bus.cpu_read(addr)?;
                 self.compare_a_u8(value);
                 self.m_cycles_elapsed += 2;
             }
@@ -382,6 +406,28 @@ impl Cpu {
                 self.registers.set_pc(value);
             },
 
+            // Subroutine calls.
+            CALL_a16 => {
+                let addr = self.fetch_u16(bus)?;
+                self.push_stack_u16(bus, self.registers.pc())?;
+                self.registers.set_pc(addr);
+
+                // Stack push already adds 3.
+                self.m_cycles_elapsed += 3;
+            }
+
+            // 16-bit stack pops.
+            POP_BC => self.pop_stack(bus, Register16::BC)?,
+            POP_DE => self.pop_stack(bus, Register16::DE)?,
+            POP_HL => self.pop_stack(bus, Register16::HL)?,
+            POP_AF => self.pop_stack(bus, Register16::AF)?,
+
+            // 16-bit stack pushes.
+            PUSH_BC => self.push_stack_r16(bus, Register16::BC)?,
+            PUSH_DE => self.push_stack_r16(bus, Register16::DE)?,
+            PUSH_HL => self.push_stack_r16(bus, Register16::HL)?,
+            PUSH_AF => self.push_stack_r16(bus, Register16::AF)?,
+            
             XOR_A_A => {
                 self.registers.set_r8(Register8::A, 0x00);
                 self.registers.set_z_flag(true);
@@ -411,7 +457,7 @@ impl Cpu {
     fn load_addr_r16_a(&mut self, bus: &mut Bus, r16: Register16) -> anyhow::Result<()> {
         let addr = self.registers.get_r16(r16);
         let data = self.registers.get_r8(Register8::A);
-        bus.write(addr, data)?;
+        bus.cpu_write(addr, data)?;
         self.m_cycles_elapsed += 2;
 
         Ok(())
@@ -419,7 +465,7 @@ impl Cpu {
 
     fn load_a_addr_r16(&mut self, bus: &mut Bus, r16: Register16) -> anyhow::Result<()> {
         let addr = self.registers.get_r16(r16);
-        let data = bus.read(addr)?;
+        let data = bus.cpu_read(addr)?;
         self.registers.set_r8(Register8::A, data);
         self.m_cycles_elapsed += 2;
 
@@ -428,7 +474,7 @@ impl Cpu {
 
     fn load_r8_addr_hl(&mut self, bus: &mut Bus, r: Register8) -> anyhow::Result<()> {
         let addr = self.registers.get_r16(Register16::HL);
-        let data = bus.read(addr)?;
+        let data = bus.cpu_read(addr)?;
         self.registers.set_r8(r, data);
         self.m_cycles_elapsed += 2;
 
@@ -438,7 +484,7 @@ impl Cpu {
     fn load_addr_hl_r8(&mut self, bus: &mut Bus, r: Register8) -> anyhow::Result<()> {
         let addr = self.registers.get_r16(Register16::HL);
         let data = self.registers.get_r8(r);
-        bus.write(addr, data)?;
+        bus.cpu_write(addr, data)?;
         self.m_cycles_elapsed += 2;
 
         Ok(())
@@ -521,8 +567,12 @@ impl Cpu {
     fn jump_relative(&mut self, bus: &mut Bus, condition: Condition) -> anyhow::Result<()> {
         let offset = self.fetch_u8(bus)? as i8;
         let valid = self.eval_flag_condition(condition);
+
         if valid {
             self.registers.set_pc(self.registers.pc().wrapping_add_signed(offset as i16));
+            self.m_cycles_elapsed += 3;
+        } else {
+            self.m_cycles_elapsed += 2;
         }
 
         Ok(())
@@ -531,7 +581,13 @@ impl Cpu {
     fn jump_direct(&mut self,  bus: &mut Bus, condition: Condition) -> anyhow::Result<()> {
         let addr = self.fetch_u16(bus)?;
         let valid = self.eval_flag_condition(condition);
-        if valid { self.registers.set_pc(addr); }
+
+        if valid { 
+            self.registers.set_pc(addr);
+            self.m_cycles_elapsed += 4;
+        } else {
+            self.m_cycles_elapsed += 3;
+        }
 
         Ok(())
     }
@@ -544,6 +600,39 @@ impl Cpu {
             Condition::CarrySet => self.registers.get_c_flag(),
             Condition::CarryUnset => !self.registers.get_c_flag(),
         }
+    }
+
+    fn pop_stack(&mut self, bus: &mut Bus, r: Register16) -> anyhow::Result<()> {
+        let mut sp = self.registers.get_r16(Register16::SP);
+
+        let low_byte = bus.cpu_read(sp)?;
+        sp = sp.wrapping_add(1);
+        let high_byte = bus.cpu_read(sp)?;
+        sp = sp.wrapping_add(1);
+
+        self.registers.set_r16(r, u16::from_be_bytes([high_byte, low_byte]));
+        self.registers.set_r16(Register16::SP, sp);
+        self.m_cycles_elapsed += 3;
+        Ok(())
+    }
+
+    fn push_stack_r16(&mut self, bus: &mut Bus, r: Register16) -> anyhow::Result<()> {
+        let value = self.registers.get_r16(r);
+        self.push_stack_u16(bus, value)
+    }
+
+    fn push_stack_u16(&mut self, bus: &mut Bus, value: u16) -> anyhow::Result<()> {
+        let [high_byte, low_byte] = value.to_be_bytes();
+        let mut sp = self.registers.get_r16(Register16::SP);
+
+        sp = sp.wrapping_sub(1);
+        bus.cpu_write(sp, high_byte)?;
+        sp = sp.wrapping_sub(1);
+        bus.cpu_write(sp, low_byte)?;
+
+        self.registers.set_r16(Register16::SP, sp);
+        self.m_cycles_elapsed += 3;
+        Ok(())
     }
 }
 
