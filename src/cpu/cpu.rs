@@ -358,11 +358,179 @@ impl Cpu {
             DEC_HL => self.dec_r16(Register16::HL),
             DEC_SP => self.dec_r16(Register16::SP),
 
+            // 8-bit register addition.
+            ADD_A_B => self.add_a_r8(Register8::B),
+            ADD_A_C => self.add_a_r8(Register8::C),
+            ADD_A_D => self.add_a_r8(Register8::D),
+            ADD_A_E => self.add_a_r8(Register8::E),
+            ADD_A_H => self.add_a_r8(Register8::H),
+            ADD_A_L => self.add_a_r8(Register8::L),
+            ADD_A_A => self.add_a_r8(Register8::A),
+
+            // 8-bit memory addition.
+            ADD_A_ADDR_HL => {
+                let addr = self.registers.get_r16(Register16::HL);
+                let value = bus.cpu_read(addr)?;
+                self.add_a_u8(value);
+                self.m_cycles_elapsed += 2;
+            }
+
+            // 8-bit immediate addition.
+            ADD_A_n8 => {
+                let value = self.fetch_u8(bus)?;
+                self.add_a_u8(value);
+                self.m_cycles_elapsed += 2;
+            }
+
             // 16-bit register addition.
             ADD_HL_BC => self.add_hl_r16(Register16::BC),
             ADD_HL_DE => self.add_hl_r16(Register16::DE),
             ADD_HL_HL => self.add_hl_r16(Register16::HL),
             ADD_HL_SP => self.add_hl_r16(Register16::SP),
+
+            // 8-bit register addition with carry.
+            ADC_A_B => self.add_with_carry_a_r8(Register8::B),
+            ADC_A_C => self.add_with_carry_a_r8(Register8::C),
+            ADC_A_D => self.add_with_carry_a_r8(Register8::D),
+            ADC_A_E => self.add_with_carry_a_r8(Register8::E),
+            ADC_A_H => self.add_with_carry_a_r8(Register8::H), 
+            ADC_A_L => self.add_with_carry_a_r8(Register8::L),
+            ADC_A_A => self.add_with_carry_a_r8(Register8::A),
+
+            // 8-bit memory addition with carry.
+            ADC_A_ADDR_HL => {
+                let addr = self.registers.get_r16(Register16::HL);
+                let value = bus.cpu_read(addr)?;
+                self.add_with_carry_a_u8(value);
+                self.m_cycles_elapsed += 2;
+            }
+
+            // 8-bit immediate addition with carry.
+            ADC_A_n8 => {
+                let value = self.fetch_u8(bus)?;
+                self.add_with_carry_a_u8(value);
+                self.m_cycles_elapsed += 2;
+            }
+
+            // 8-bit register subtraction.
+            SUB_A_B => self.sub_a_r8(Register8::B),
+            SUB_A_C => self.sub_a_r8(Register8::C),
+            SUB_A_D => self.sub_a_r8(Register8::D),
+            SUB_A_E => self.sub_a_r8(Register8::E),
+            SUB_A_H => self.sub_a_r8(Register8::H),
+            SUB_A_L => self.sub_a_r8(Register8::L),
+            SUB_A_A => self.sub_a_r8(Register8::A),
+
+            // 8-bit memory subtraction.
+            SUB_A_ADDR_HL => {
+                let addr = self.registers.get_r16(Register16::HL);
+                let value = bus.cpu_read(addr)?;
+                self.sub_a_u8(value);
+                self.m_cycles_elapsed += 2;
+            }
+
+            // 8-bit immediate subtraction.
+            SUB_A_n8 => {
+                let value = self.fetch_u8(bus)?;
+                self.sub_a_u8(value);
+                self.m_cycles_elapsed += 2;
+            }            
+
+            // 8-bit register subtraction with carry.
+            SBC_A_B => self.sub_with_carry_a_r8(Register8::B),
+            SBC_A_C => self.sub_with_carry_a_r8(Register8::C),
+            SBC_A_D => self.sub_with_carry_a_r8(Register8::D),
+            SBC_A_E => self.sub_with_carry_a_r8(Register8::E),
+            SBC_A_H => self.sub_with_carry_a_r8(Register8::H),
+            SBC_A_L => self.sub_with_carry_a_r8(Register8::L),
+            SBC_A_A => self.sub_with_carry_a_r8(Register8::A),
+
+            // 8-bit memory subtraction with carry.
+            SBC_A_ADDR_HL => {
+                let addr = self.registers.get_r16(Register16::HL);
+                let value = bus.cpu_read(addr)?;
+                self.sub_with_carry_a_u8(value);
+                self.m_cycles_elapsed += 2;
+            }
+
+            // 8-bit immediate subtraction with carry.
+            SBC_A_n8 => {
+                let value = self.fetch_u8(bus)?;
+                self.sub_with_carry_a_u8(value);
+                self.m_cycles_elapsed += 2;
+            }            
+
+            // 8-bit register bitwise AND.
+            AND_A_B => self.bitwise_and_r8(Register8::B),
+            AND_A_C => self.bitwise_and_r8(Register8::C),
+            AND_A_D => self.bitwise_and_r8(Register8::D),
+            AND_A_E => self.bitwise_and_r8(Register8::E),
+            AND_A_H => self.bitwise_and_r8(Register8::H),
+            AND_A_L => self.bitwise_and_r8(Register8::L),
+            AND_A_A => self.bitwise_and_r8(Register8::A),
+
+            // 8-bit memory bitwise AND.
+            AND_A_ADDR_HL => {
+                let addr = self.registers.get_r16(Register16::HL);
+                let value = bus.cpu_read(addr)?;
+                self.bitwise_and_u8(value);
+                self.m_cycles_elapsed += 2;
+            }
+
+            // 8-bit immediate bitwise AND.
+            AND_A_n8 => {
+                let value = self.fetch_u8(bus)?;
+                self.bitwise_and_u8(value);
+                self.m_cycles_elapsed += 2;
+            }            
+
+            // 8-bit register bitwise XOR.
+            XOR_A_B => self.bitwise_xor_r8(Register8::B),
+            XOR_A_C => self.bitwise_xor_r8(Register8::C),
+            XOR_A_D => self.bitwise_xor_r8(Register8::D),
+            XOR_A_E => self.bitwise_xor_r8(Register8::E),
+            XOR_A_H => self.bitwise_xor_r8(Register8::H),
+            XOR_A_L => self.bitwise_xor_r8(Register8::L),
+            XOR_A_A => self.bitwise_xor_r8(Register8::A),
+
+            // 8-bit memory bitwise XOR.
+            XOR_A_ADDR_HL => {
+                let addr = self.registers.get_r16(Register16::HL);
+                let value = bus.cpu_read(addr)?;
+                self.bitwise_xor_u8(value);
+                self.m_cycles_elapsed += 2;
+            }
+
+            // 8-bit immediate bitwise XOR.
+            XOR_A_n8 => {
+                let value = self.fetch_u8(bus)?;
+                self.bitwise_xor_u8(value);
+                self.m_cycles_elapsed += 2;
+            }            
+
+            // 8-bit register bitwise OR.
+            OR_A_B => self.bitwise_or_r8(Register8::B),
+            OR_A_C => self.bitwise_or_r8(Register8::C),
+            OR_A_D => self.bitwise_or_r8(Register8::D),
+            OR_A_E => self.bitwise_or_r8(Register8::E),
+            OR_A_H => self.bitwise_or_r8(Register8::H),
+            OR_A_L => self.bitwise_or_r8(Register8::L),
+            OR_A_A => self.bitwise_or_r8(Register8::A),
+
+            // 8-bit memory bitwise OR.
+            OR_A_ADDR_HL => {
+                let addr = self.registers.get_r16(Register16::HL);
+                let value = bus.cpu_read(addr)?;
+                self.bitwise_or_u8(value);
+                self.m_cycles_elapsed += 2;
+            }
+
+            // 8-bit immediate bitwise OR.
+            OR_A_n8 => {
+                let value = self.fetch_u8(bus)?;
+                self.bitwise_or_u8(value);
+                self.m_cycles_elapsed += 2;
+            }            
 
             // 8-bit comparisons.
             CP_A_B => self.compare_a_r8(Register8::B),
@@ -542,11 +710,152 @@ impl Cpu {
         self.m_cycles_elapsed += 2;
     }
 
+    fn add_a_r8(&mut self, r: Register8) {
+        let value = self.registers.get_r8(r);
+        self.add_a_u8(value);
+        self.m_cycles_elapsed += 1;
+    }
+
+    fn add_a_u8(&mut self, value: u8) {
+        let a = self.registers.get_r8(Register8::A);
+        let (result, c) = a.overflowing_add(value);
+        self.registers.set_r8(Register8::A, result);
+
+        self.registers.set_z_flag(result == 0);
+        self.registers.set_n_flag(false);
+        self.registers.set_h_flag((a & 0x0F) + (value & 0x0F) > 0x0F);
+        self.registers.set_c_flag(c);
+    }
+
     fn add_hl_r16(&mut self, r: Register16) {
         let rhs = self.registers.get_r16(r);
         let value = self.registers.get_r16(Register16::HL).wrapping_add(rhs);
         self.registers.set_r16(Register16::HL, value);
+
+        self.registers.set_n_flag(false);
         self.m_cycles_elapsed += 2;
+    }
+
+    fn add_with_carry_a_r8(&mut self, r: Register8) {
+        let value = self.registers.get_r8(r);
+        self.add_with_carry_a_u8(value);
+        self.m_cycles_elapsed += 1;
+    }
+
+    fn add_with_carry_a_u8(&mut self, value: u8) {
+        let a = self.registers.get_r8(Register8::A);
+        let carry = self.registers.get_c_flag() as u8;
+
+        // Add both the value and a bit if the carry flag is set.
+        let (partial_result, c1) = a.overflowing_add(value);
+        let (result, c2) = partial_result.overflowing_add(carry);
+        self.registers.set_r8(Register8::A, result);
+
+        self.registers.set_z_flag(result == 0);
+        self.registers.set_n_flag(false);
+        // Check if the lower nibble overflowed.
+        self.registers.set_h_flag((a & 0x0F) + (value & 0x0F) + carry > 0x0F);
+        // If either addition overflowed set the carry flag.
+        self.registers.set_c_flag(c1 || c2);
+    }
+
+    fn sub_a_r8(&mut self, r: Register8) {
+        if r != Register8::A {
+            let value = self.registers.get_r8(r);
+            self.sub_a_u8(value);
+            self.m_cycles_elapsed += 1;
+        } else {
+            self.registers.set_r8(Register8::A, 0);
+            self.registers.set_z_flag(true);
+            self.registers.set_n_flag(true);
+            self.registers.set_h_flag(false);
+            self.registers.set_c_flag(false);
+        }
+    }
+
+    fn sub_a_u8(&mut self, value: u8) {
+        let a = self.registers.get_r8(Register8::A);
+        let (result, c) = a.overflowing_sub(value);
+        self.registers.set_r8(Register8::A, result);
+
+        self.registers.set_z_flag(result == 0);
+        self.registers.set_n_flag(true);
+        self.registers.set_h_flag((a & 0x0F) < (value & 0x0F));
+        self.registers.set_c_flag(c);
+    }
+
+    fn sub_with_carry_a_r8(&mut self, r: Register8) {
+        let value = self.registers.get_r8(r);
+        self.sub_with_carry_a_u8(value);
+        self.m_cycles_elapsed += 1;
+    }
+
+    fn sub_with_carry_a_u8(&mut self, value: u8) {
+        let a = self.registers.get_r8(Register8::A);
+        let carry = self.registers.get_c_flag() as u8;
+
+        // Subtract both the value and a bit if the carry flag is set.
+        let (partial_result, c1) = a.overflowing_sub(value);
+        let (result, c2) = partial_result.overflowing_sub(carry);
+        self.registers.set_r8(Register8::A, result);
+
+        self.registers.set_z_flag(result == 0);
+        self.registers.set_n_flag(true);
+        // Check if the lower nibble overflowed.
+        self.registers.set_h_flag((a & 0x0F) < (value & 0x0F) + carry);
+        // If either subtraction overflowed set the carry flag.
+        self.registers.set_c_flag(c1 || c2);
+    }
+
+    fn bitwise_and_r8(&mut self, r: Register8) {
+        let value = self.registers.get_r8(r);
+        self.bitwise_and_u8(value);
+        self.m_cycles_elapsed += 1;
+    }
+
+    fn bitwise_and_u8(&mut self, value: u8) {
+        let a = self.registers.get_r8(Register8::A);
+        let result = a & value;
+        self.registers.set_r8(Register8::A, result);
+
+        self.registers.set_z_flag(result == 0);
+        self.registers.set_n_flag(false);
+        self.registers.set_h_flag(true);
+        self.registers.set_c_flag(false);
+    }
+
+    fn bitwise_xor_r8(&mut self, r: Register8) {
+        let value = self.registers.get_r8(r);
+        self.bitwise_xor_u8(value);
+        self.m_cycles_elapsed += 1;
+    }
+
+    fn bitwise_xor_u8(&mut self, value: u8) {
+        let a = self.registers.get_r8(Register8::A);
+        let result = a ^ value;
+        self.registers.set_r8(Register8::A, result);
+
+        self.registers.set_z_flag(result == 0);
+        self.registers.set_n_flag(false);
+        self.registers.set_h_flag(false);
+        self.registers.set_c_flag(false);
+    }
+
+    fn bitwise_or_r8(&mut self, r: Register8) {
+        let value = self.registers.get_r8(r);
+        self.bitwise_or_u8(value);
+        self.m_cycles_elapsed += 1;
+    }
+
+    fn bitwise_or_u8(&mut self, value: u8) {
+        let a = self.registers.get_r8(Register8::A);
+        let result = a | value;
+        self.registers.set_r8(Register8::A, result);
+
+        self.registers.set_z_flag(result == 0);
+        self.registers.set_n_flag(false);
+        self.registers.set_h_flag(false);
+        self.registers.set_c_flag(false);
     }
 
     fn compare_a_r8(&mut self, r: Register8) {

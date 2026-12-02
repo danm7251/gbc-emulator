@@ -34,7 +34,7 @@ impl Into<u8> for Flags {
 }
 
 /// Representations of all 8-bit registers except the flag register.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Register8 {
     B, C, D, E, H, L, A,
 }
